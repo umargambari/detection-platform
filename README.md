@@ -6,7 +6,7 @@ Detection-as-code for Microsoft Sentinel. Detections are written as Sigma rules,
 
 ## Demo
 
-**[Watch the 2-minute demo](docs/demo.mp4)** (no audio). A role is assigned in Entra, the rule fires, Sentinel raises an alert and an incident, and the video then shows the pipeline that deployed the rule and the CI gate blocking a bad change.
+**[Watch the 2-minute demo](https://github.com/umargambari/detection-platform/raw/main/docs/demo.mp4)** (no audio). A role is assigned in Entra, the rule fires, Sentinel raises an alert and an incident, and the video then shows the pipeline that deployed the rule and the CI gate blocking a bad change.
 
 ## What it does
 
