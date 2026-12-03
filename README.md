@@ -95,6 +95,28 @@ Event to alert: 9 minutes 29 seconds.
 
 ![Role assignment alert](docs/images/07-sentinel-role-alert.png)
 
+## Response: an incident enrichment playbook
+
+When Sentinel creates an incident, an automation rule runs a Logic App ([`playbooks/enrich-incident.json`](playbooks/enrich-incident.json)). The Logic App adds a triage comment to the incident: its number, title, severity, tactics and a suggested next step. It signs in to Sentinel with a managed identity, so there is no stored secret.
+
+This playbook enriches incidents. It does not contain or remediate anything yet; containment is listed under next steps.
+
+One live run, 2 December 2026:
+
+| Time (local) | What happened |
+| --- | --- |
+| 18:49:14 | A role was added in Entra (the trigger) |
+| 18:57:27 | Sentinel created incident #4 (8 min 13 s later) |
+| 18:57:37 | The playbook commented on the incident (10 s later) |
+
+![Entra audit log: role added at 18:49:14](docs/images/11-entra-role-add-trigger.png)
+
+![Sentinel case timeline: first activity 18:49, incident created 18:57](docs/images/10-sentinel-case-timeline.png)
+
+![The playbook's triage comment on incident 4](docs/images/09-sentinel-playbook-comment.png)
+
+The deploy workflow ships the playbook and the automation rule with the analytics rules. Three one-time setup steps need owner rights and are done by hand; the reasoning is in [ADR 4](docs/adr/0004-enrichment-playbook-with-manual-bootstrap.md).
+
 ## A bug that only real data found
 
 The first version of the rule matched Entra's operation name exactly, and every test passed. Against live logs it never fired. Narrowing the query step by step and dumping the characters of the real value showed that Entra writes `Update application – Certificates and secrets management` with a **trailing space**. I reproduced it first as a failing fixture copied from the real log value, then switched the rule to `OperationName|startswith`. Lesson: fixtures drawn from real events catch what hand-written ones can't.
@@ -135,7 +157,7 @@ pytest -q
 
 - Two rules are deployed to Sentinel; the three Windows rules need a Windows log source first.
 - More Entra detections (new user created, conditional access changes).
-- Logic Apps response playbooks.
+- Containment playbooks. An enrichment playbook is live; automatic containment is not built yet.
 - Drift detection between the repo and what is live in Sentinel.
 
 ## How this was built

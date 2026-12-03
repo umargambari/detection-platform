@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "rules/azure/**"
+      - "playbooks/**"
       - "detectctl/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
@@ -53,4 +54,18 @@ jobs:
             -g rg-detection-lab -n analytics-rules \
             --template-file build/sentinel/analytics.json \
             --parameters workspaceName=law-detection-lab \
+            --query properties.provisioningState -o tsv
+
+      - name: Deploy playbook (Logic App)
+        run: |
+          az deployment group create \
+            -g rg-detection-lab -n playbook-enrich \
+            --template-file playbooks/enrich-incident.json \
+            --query properties.provisioningState -o tsv
+
+      - name: Deploy automation rule
+        run: |
+          az deployment group create \
+            -g rg-detection-lab -n playbook-automation \
+            --template-file playbooks/automation-rule.bicep \
             --query properties.provisioningState -o tsv
