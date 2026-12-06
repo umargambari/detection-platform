@@ -79,6 +79,29 @@ def _attack(tags) -> tuple[list[str], list[str]]:
     return tactics, techniques
 
 
+def _sentinel(path: Path) -> dict:
+    """The optional `sentinel:` block of a rule file: Sentinel-only extras."""
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    except (yaml.YAMLError, OSError) as exc:
+        raise RenderError(str(exc)) from exc
+    block = data.get("sentinel") or {}
+    if not isinstance(block, dict):
+        raise RenderError("'sentinel' must be a mapping")
+    return block
+
+
+def _entity_mappings(entities) -> list[dict]:
+    grouped: dict[str, list[dict]] = {}
+    for entity in entities or []:
+        try:
+            kind, identifier, column = entity["type"], entity["identifier"], entity["column"]
+        except (KeyError, TypeError) as exc:
+            raise RenderError("each sentinel entity needs type, identifier and column") from exc
+        grouped.setdefault(kind, []).append({"identifier": identifier, "columnName": column})
+    return [{"entityType": kind, "fieldMappings": maps} for kind, maps in grouped.items()]
+
+
 def render_rule(
     path: Path,
     frequency: str = "PT5M",
@@ -95,7 +118,11 @@ def render_rule(
         raise RenderError(str(exc)) from exc
     level = rule.level.name.lower() if rule.level is not None else "medium"
     tactics, techniques = _attack(rule.tags)
-    return {
+    extras = _sentinel(path)
+    extend = (extras.get("extend") or "").strip()
+    if extend:
+        query = f"{query.rstrip()}\n{extend}"
+    resource = {
         "type": ALERT_RULE_TYPE,
         "apiVersion": ALERT_RULE_API,
         "name": str(rule.id),
@@ -118,6 +145,20 @@ def render_rule(
             "techniques": techniques,
         },
     }
+    props = resource["properties"]
+    mappings = _entity_mappings(extras.get("entities"))
+    if mappings:
+        props["entityMappings"] = mappings
+    if extras.get("custom_details"):
+        props["customDetails"] = dict(extras["custom_details"])
+    override = {}
+    if extras.get("alert_name"):
+        override["alertDisplayNameFormat"] = extras["alert_name"]
+    if extras.get("alert_description"):
+        override["alertDescriptionFormat"] = extras["alert_description"]
+    if override:
+        props["alertDetailsOverride"] = override
+    return resource
 
 
 def render_template(root: Path, **schedule) -> dict:

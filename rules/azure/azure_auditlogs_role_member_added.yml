@@ -26,3 +26,19 @@ detection:
 falsepositives:
   - Planned role assignments by administrators or onboarding automation
 level: medium
+sentinel:
+  extend: |
+    | extend Targets = parse_json(TargetResources)
+    | extend TargetUser = tostring(Targets[0].userPrincipalName)
+    | extend TargetUserId = tostring(Targets[0].id)
+    | extend RoleSlot = Targets[0].modifiedProperties[1]
+    | extend RoleName = iff(tostring(RoleSlot.displayName) == 'Role.DisplayName', trim('"', tostring(RoleSlot.newValue)), 'unknown')
+  entities:
+    - type: Account
+      identifier: FullName
+      column: TargetUser
+  custom_details:
+    RoleName: RoleName
+    TargetUserId: TargetUserId
+  alert_name: "Entra role granted: {{RoleName}} to {{TargetUser}}"
+  alert_description: "{{TargetUser}} was added to the {{RoleName}} directory role."
