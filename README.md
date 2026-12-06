@@ -117,6 +117,18 @@ One live run, 2 December 2026:
 
 The deploy workflow ships the playbook and the automation rule with the analytics rules. Three one-time setup steps need owner rights and are done by hand; the reasoning is in [ADR 4](docs/adr/0004-enrichment-playbook-with-manual-bootstrap.md).
 
+### Entity mapping: naming the account and the role
+
+The first live incident (case 4) had no entities and a generic title, so an analyst had to open the raw event to learn who was affected. The role rule now carries an optional `sentinel:` block in its Sigma file. `detectctl render` turns it into three things on the analytics rule: an Account entity mapping, custom details (role name and target user ID) and a dynamic alert name.
+
+The result on the next live test (case 5, a Reports Reader grant to the lab test account): the incident title names both the role and the account, and the account appears as an entity on the attack graph. The enrichment playbook still comments on the incident as before.
+
+![Case 5 attack graph showing the account entity and a title naming the role](docs/images/12-sentinel-entities-attack-graph.png)
+
+![Case 5 details, with a description generated from the alert description template](docs/images/13-sentinel-incident-details.png)
+
+The extraction is a guarded positional lookup that falls back to `unknown` if the audit event shape changes, so a schema change degrades the title rather than dropping the alert. This is covered by tests in `tests/test_render_entities.py`.
+
 ## A bug that only real data found
 
 The first version of the rule matched Entra's operation name exactly, and every test passed. Against live logs it never fired. Narrowing the query step by step and dumping the characters of the real value showed that Entra writes `Update application – Certificates and secrets management` with a **trailing space**. I reproduced it first as a failing fixture copied from the real log value, then switched the rule to `OperationName|startswith`. Lesson: fixtures drawn from real events catch what hand-written ones can't.
