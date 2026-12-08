@@ -63,6 +63,13 @@ jobs:
             --template-file playbooks/enrich-incident.json \
             --query properties.provisioningState -o tsv
 
+      - name: Deploy containment playbook (Logic App)
+        run: |
+          az deployment group create \
+            -g rg-detection-lab -n playbook-contain \
+            --template-file playbooks/contain-account.json \
+            --query properties.provisioningState -o tsv
+
       - name: Deploy automation rule
         run: |
           az deployment group create \
