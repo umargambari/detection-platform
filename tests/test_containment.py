@@ -69,3 +69,10 @@ def test_every_outcome_is_written_back_as_a_comment():
 def test_not_started_by_any_automation_rule():
     rule = (ROOT / "playbooks" / "automation-rule.bicep").read_text().lower()
     assert "contain" not in rule
+
+
+def test_parameters_file_only_sets_known_parameters():
+    params = json.loads((ROOT / "playbooks" / "contain-account.parameters.json").read_text())["parameters"]
+    assert "dryRun" in params
+    assert set(params) <= set(load()["parameters"])
+    assert "allowedAccounts" not in params
