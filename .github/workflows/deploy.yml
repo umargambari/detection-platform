@@ -68,6 +68,7 @@ jobs:
           az deployment group create \
             -g rg-detection-lab -n playbook-contain \
             --template-file playbooks/contain-account.json \
+            --parameters @playbooks/contain-account.parameters.json \
             --query properties.provisioningState -o tsv
 
       - name: Deploy automation rule
