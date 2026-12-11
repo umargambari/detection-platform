@@ -129,6 +129,23 @@ The result on the next live test (case 5, a Reports Reader grant to the lab test
 
 The extraction is a guarded positional lookup that falls back to `unknown` if the audit event shape changes, so a schema change degrades the title rather than dropping the alert. This is covered by tests in `tests/test_render_entities.py`.
 
+### Containment: a manual playbook with guardrails
+
+A second Logic App, `pb-contain-account`, can disable an account and revoke its sign-in sessions. An analyst runs it from an incident; no automation rule starts it. It is deliberately constrained:
+
+- An allow-list of account names. Anything else is skipped and reported.
+- `dryRun` is true by default in the template. The value actually deployed comes from `playbooks/contain-account.parameters.json`, so going live is a reviewed pull request with CI behind it.
+- Two narrow Graph permissions (`User.EnableDisableAccount.All` and `User.RevokeSessions.All`) and no role-management permission, so the playbook identity cannot grant itself or anyone else a directory role.
+- Every run writes its outcome back to the incident as a comment.
+
+The permission grants are one-time owner steps done by hand, for the same reason as in ADR 4. The reasoning is in [ADR 5](docs/adr/0005-containment-playbook-with-guardrails.md).
+
+Tested against the lab test account. A dry run on 8 December commented what it would do and changed nothing. On 10 December I switched `dryRun` to false in a pull request, ran the playbook from the incident, and switched it back in a second pull request. The live run reported `disable returned 204; revoke sessions returned 200`, and the Entra audit log shows the disable with the playbook's own identity as the actor. The account was re-enabled afterwards.
+
+![Incident comments: the dry run, then the live run](docs/images/15-sentinel-containment-comments.png)
+
+![Entra audit log: Disable account, initiated by the pb-contain-account application](docs/images/14-entra-disable-actor-playbook.png)
+
 ## A bug that only real data found
 
 The first version of the rule matched Entra's operation name exactly, and every test passed. Against live logs it never fired. Narrowing the query step by step and dumping the characters of the real value showed that Entra writes `Update application – Certificates and secrets management` with a **trailing space**. I reproduced it first as a failing fixture copied from the real log value, then switched the rule to `OperationName|startswith`. Lesson: fixtures drawn from real events catch what hand-written ones can't.
@@ -169,7 +186,8 @@ pytest -q
 
 - Two rules are deployed to Sentinel; the three Windows rules need a Windows log source first.
 - More Entra detections (new user created, conditional access changes).
-- Containment playbooks. An enrichment playbook is live; automatic containment is not built yet.
+- Containment is manual and lab-scoped. One playbook disables an allow-listed test account when an analyst runs it. There is no automatic containment, approval workflow or production-grade control over who can run it.
+- Redeploying the analytics rules re-ran the role rule over its lookback window and created a duplicate incident for the same audit event. Grouping alerts that share the Account entity into one incident would fix it; that is not built.
 - Drift detection between the repo and what is live in Sentinel.
 
 ## How this was built
