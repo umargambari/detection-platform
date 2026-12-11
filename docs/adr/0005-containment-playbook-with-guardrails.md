@@ -1,6 +1,6 @@
 # ADR 5: Containment playbook with guardrails
 
-Status: proposed (2026-12-07). Not built yet.
+Status: accepted (2026-12-11). Built, and run live once against a lab test account; evidence in the README.
 
 ## Context
 
