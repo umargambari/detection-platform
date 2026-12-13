@@ -21,13 +21,16 @@ flowchart LR
     F[Entra audit logs] --> G[Log Analytics]
     G --> E
     E --> H[Alert] --> I[Incident]
+    I --> J[Enrichment playbook<br/>comments on the incident]
+    I -.->|analyst runs| K[Containment playbook<br/>allow-list, dry-run default]
 ```
 
 - **Rules as code:** each detection is one Sigma file with ATT&CK tags, a severity and a sample-event fixture set.
 - **`detectctl`:** a small Python CLI with four commands: `lint`, `test`, `convert` (Sigma to KQL) and `render` (Sigma to a Sentinel analytics-rule ARM template).
 - **CI gate:** every PR must pass lint, fixture tests, unit tests, KQL conversion and template rendering. The check is required, so a broken rule cannot merge.
-- **Keyless deploy:** on merge to `main`, GitHub Actions requests an OIDC token, logs in to Azure through a federated credential, and deploys the rendered rules. No client secret exists in the repo or in GitHub.
+- **Keyless deploy:** on merge to `main`, GitHub Actions requests an OIDC token, logs in to Azure through a federated credential, and deploys the rendered rules and the playbooks. No client secret exists in the repo or in GitHub.
 - **Infrastructure as code:** the Log Analytics workspace and Sentinel onboarding are defined in Bicep (`infra/main.bicep`), with a daily ingestion cap to protect the free credit.
+- **Response playbooks:** an automation rule runs an enrichment playbook on every new incident, and the incident title and entities name the affected role and account. A separate containment playbook disables an allow-listed account when an analyst runs it, with a dry-run default and narrow Graph permissions.
 
 ## Results
 
@@ -95,11 +98,11 @@ Event to alert: 9 minutes 29 seconds.
 
 ![Role assignment alert](docs/images/07-sentinel-role-alert.png)
 
-## Response: an incident enrichment playbook
+## Response: playbooks
 
 When Sentinel creates an incident, an automation rule runs a Logic App ([`playbooks/enrich-incident.json`](playbooks/enrich-incident.json)). The Logic App adds a triage comment to the incident: its number, title, severity, tactics and a suggested next step. It signs in to Sentinel with a managed identity, so there is no stored secret.
 
-This playbook enriches incidents. It does not contain or remediate anything yet; containment is listed under next steps.
+This playbook only enriches incidents. It changes nothing in the tenant. Containment is a separate, manual playbook, described below.
 
 One live run, 2 December 2026:
 
@@ -179,7 +182,9 @@ pytest -q
 | `tests/` | Unit tests and per-rule sample events |
 | `detectctl/` | The CLI: lint, test, convert, render |
 | `infra/` | Bicep for the workspace and Sentinel |
+| `playbooks/` | Logic App templates (enrichment, containment), the automation rule and the containment parameters file |
 | `scripts/` | Teardown script |
+| `docs/` | Architecture decisions (ADRs 1 to 5), threat model and evidence screenshots |
 | `.github/workflows/` | `ci.yml` (gate) and `deploy.yml` (OIDC deploy) |
 
 ## Limitations and next steps
