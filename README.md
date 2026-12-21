@@ -1,12 +1,14 @@
 # detection-platform
 
-Detection-as-code for Microsoft Sentinel. Detections are written as Sigma rules, tested against sample events, gated by CI, rendered into Sentinel analytics rules, and deployed by a pipeline that logs in to Azure with OIDC, so no secret is stored anywhere.
+Detection-as-code for Microsoft Sentinel. Detections are written as Sigma rules, tested against sample events, gated by CI, rendered into Sentinel analytics rules, and deployed by a pipeline that logs in to Azure with OIDC, so no secret is stored anywhere. Two Logic App playbooks add a response layer: automatic enrichment of every incident, and a manual, guarded containment step that disables an allow-listed test account.
+
+> **Status:** the Azure lab was taken down on 21 December 2026, when the free credit period ended, so the pipeline can no longer deploy. Everything described here was run live first. The evidence is in the screenshots, the ADRs and the demo.
 
 ![Alert fired in Sentinel](docs/images/03-sentinel-alert-fired.png)
 
 ## Demo
 
-**[Watch the 2-minute demo](https://github.com/umargambari/detection-platform/raw/main/docs/demo.mp4)** (no audio). A role is assigned in Entra, the rule fires, Sentinel raises an alert and an incident, and the video then shows the pipeline that deployed the rule and the CI gate blocking a bad change.
+**[Watch the 2-minute demo](https://github.com/umargambari/detection-platform/raw/main/docs/demo.mp4)** (no audio; recorded before the response playbooks were added, whose evidence is in the Response section below). A role is assigned in Entra, the rule fires, Sentinel raises an alert and an incident, and the video then shows the pipeline that deployed the rule and the CI gate blocking a bad change.
 
 https://github.com/user-attachments/assets/9023a47a-58d5-4677-b415-2d4ce3d6c0d5
 
